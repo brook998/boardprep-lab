@@ -1,4 +1,4 @@
-name: Build standalone Android APK
+name: Build native offline Android APK
 on:
   workflow_dispatch:
   push:
@@ -27,46 +27,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: Download uploaded Class 10 question package
-        env:
-          CLASS10_PACKAGE_URL: "https://sdmntprindiasocentral.oaiusercontent.com/files/00000000-2dc0-8211-aa25-ec723e3abd/raw?se=2026-12-08T06%3A08%3A11Z&sp=r&sv=2026-06-06&sr=b&scid=5a2cdb2d-1b1e-5f51-ab68-c7a767e10c33&skoid=45d5558d-260a-4eed-aec4-6bc512bdfda4&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-08T02%3A42%3A55Z&ske=2026-12-09T02%3A42%3A55Z&sks=b&skv=2026-06-06&sig=YP3dg8VzRGvDn47bb/%2B74jdIPBawoPv7nPRVGIbxWck%3D"
-        run: |
-          echo "::add-mask::$CLASS10_PACKAGE_URL"
-          curl --fail --location --retry 3 --silent --show-error "$CLASS10_PACKAGE_URL" -o /tmp/class10-upload.zip
-          mkdir -p /tmp/class10-upload
-          unzip -q /tmp/class10-upload.zip -d /tmp/class10-upload
-          python3 - <<'PY'
-          import json, pathlib, shutil
-          root = pathlib.Path('/tmp/class10-upload/BoardPrep_Class10_CBSE_Science_2023-2026_UPLOAD')
-          out = pathlib.Path('offline-app/app/src/main/assets/www/data/class10-pyqs.js')
-          image_dest = pathlib.Path('offline-app/app/src/main/assets/www/assets/pyq/class10/question_images')
-          rows = json.loads((root / 'questions.json').read_text(encoding='utf-8'))
-          for q in rows:
-              q['id'] = 'CBSE10-' + q['id']
-              q['sourceImage'] = 'assets/pyq/class10/' + q['sourceImage']
-              q['sourceImages'] = ['assets/pyq/class10/' + p for p in q.get('sourceImages', [])]
-          out.parent.mkdir(parents=True, exist_ok=True)
-          out.write_text('window.BOARDPREP_CLASS10_PYQS = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
-          image_dest.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copytree(root / 'question_images', image_dest, dirs_exist_ok=True)
-          print(f'Bundled {len(rows)} Class 10 image PYQs; image files: {sum(1 for p in image_dest.rglob("*") if p.is_file())}')
-          PY
       - name: Assemble offline question library
         run: |
-          mkdir -p offline-app/app/src/main/assets/www/data
-          cp questions.js offline-app/app/src/main/assets/www/data/questions.js
-          cp practice-expansion.js offline-app/app/src/main/assets/www/data/practice-expansion.js
-          cp class12-image-bank.js offline-app/app/src/main/assets/www/data/class12-image-bank.js
           mkdir -p offline-app/app/src/main/assets/www/assets/pyq
           cp -R assets/pyq/class12 offline-app/app/src/main/assets/www/assets/pyq/
-          echo "Class 12 cropped images: $(find offline-app/app/src/main/assets/www/assets/pyq/class12 -type f | wc -l)"
-          echo "Class 10 cropped images: $(find offline-app/app/src/main/assets/www/assets/pyq/class10 -type f | wc -l)"
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const context = { window: {} };
+          vm.createContext(context);
+          for (const file of ['questions.js', 'practice-expansion.js', 'class12-image-bank.js']) {
+            vm.runInContext(fs.readFileSync(file, 'utf8'), context, { filename: file });
+          }
+          const rows = context.window.QUESTION_BANK || [];
+          if (!rows.length) throw new Error('Question bank is empty');
+          fs.writeFileSync('offline-app/app/src/main/assets/questions.json', JSON.stringify(rows));
+          console.log('Bundled questions:', rows.length);
+          console.log('Class 12 image PYQs:', rows.filter(q => q.class === '12' && q.imageFirst && q.sourceImage).length);
+          NODE
+          echo "Bundled Class 12 image files: $(find offline-app/app/src/main/assets/www/assets/pyq/class12 -type f | wc -l)"
+      - name: Verify native-only app and no network permission
+        run: |
+          if grep -R -n 'android.webkit.WebView\|<uses-permission android:name="android.permission.INTERNET"' offline-app/app/src/main; then
+            echo "WebView or INTERNET permission found"; exit 1
+          fi
+          test -s offline-app/app/src/main/assets/questions.json
       - name: Build APK
         working-directory: offline-app
         run: gradle --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: BoardPrep-Offline-Android-APK
+          name: BoardPrep-Native-Offline-APK
           path: offline-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
