@@ -12,11 +12,10 @@ gradle assembleDebug
 \`\`\`
 
 ## Coverage in this edition
-- Class 10 CBSE: original practice bank; old full-page PYQs intentionally omitted.
-- Class 12 CBSE Physics: 376 cropped-image PYQs.
-- Class 12 ISC Physics: 81 cropped-image PYQs.
+- Class 10 CBSE Science: 739 cropped-image PYQs from 2023–2026 (655 MCQ/Assertion–Reason and 84 numerical). Held/review-only records are excluded.
+- Class 12 CBSE + ISC Physics: 630 cropped-image PYQs (549 CBSE and 81 ISC).
 - Practice: 349 original questions across CBSE Class 10/12 and ISC Class 12.
 
-The image question crop is shown as an image. The source question's printed content is not OCR-converted. The app offers bookmarks, mistake review, progress tracking, instant-feedback practice, timed tests, image zoom and filters.
+The image question crop is shown as an image. The source question's printed content is not OCR-converted. MCQs are auto-scored where verified keys are present; numerical PYQs display the supplied worked solution for self-check and are excluded from accuracy calculations. The app offers bookmarks, mistake review, progress tracking, instant-feedback practice, timed tests, image zoom and filters.
 
 Progress and bookmarks are stored in the Android WebView's local storage on that device. Clearing app data resets them. This debug APK is directly sideloadable; it is not Play Store-signed.
