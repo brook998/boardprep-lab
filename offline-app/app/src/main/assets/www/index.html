@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14233b">
+  <title>Vidhyashram BoardPrep Offline</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">V</div>
+      <div class="brand-copy"><strong>VIDHYASHRAM</strong><span>BOARDPREP OFFLINE</span></div>
+    </div>
+    <div class="offline-pill"><i></i> OFFLINE READY</div>
+  </header>
+
+  <main class="shell">
+    <section id="homeView" class="page">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">YOUR PERSONAL EXAM PRACTICE SPACE</p>
+          <h1>Prepare with purpose.</h1>
+          <p class="hero-copy">Practice chapter by chapter, work through original cropped PYQs, and build exam confidence — all stored on this device.</p>
+        </div>
+        <div class="hero-stamp"><span>LEARN</span><b>·</b><span>PRACTISE</span><b>·</b><span>IMPROVE</span></div>
+      </section>
+
+      <section class="stats-grid" aria-label="Your progress">
+        <article class="stat-card"><span>QUESTION LIBRARY</span><strong id="totalCount">0</strong><small>practice + image PYQs</small></article>
+        <article class="stat-card"><span>ATTEMPTED</span><strong id="solvedCount">0</strong><small>questions tried</small></article>
+        <article class="stat-card"><span>ACCURACY</span><strong id="accuracyCount">—</strong><small>across checked answers</small></article>
+        <article class="stat-card"><span>BOOKMARKS</span><strong id="bookmarkCount">0</strong><small>saved for later</small></article>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">START A SESSION</p><h2>Choose your syllabus</h2></div>
+          <span class="privacy-tag"><i></i> No login · On-device progress</span>
+        </div>
+
+        <div class="filter-grid">
+          <label>Board
+            <select id="boardFilter"><option value="CBSE">CBSE</option><option value="ISC">ISC</option></select>
+          </label>
+          <label>Class
+            <select id="classFilter"><option value="10">Class 10</option><option value="12">Class 12</option></select>
+          </label>
+          <label>Question source
+            <select id="sourceFilter">
+              <option value="all">Practice + cropped PYQs</option>
+              <option value="practice">Practice questions</option>
+              <option value="pyq">Cropped image PYQs only</option>
+            </select>
+          </label>
+          <label>Subject
+            <select id="subjectFilter"><option value="*">All subjects</option></select>
+          </label>
+          <label>Chapter
+            <select id="chapterFilter"><option value="*">All chapters</option></select>
+          </label>
+          <label>PYQ year
+            <select id="yearFilter"><option value="*">All years</option></select>
+          </label>
+          <label class="wide-field">Search topic or question
+            <input id="searchFilter" type="search" placeholder="e.g. electricity, electrostatics, probability">
+          </label>
+        </div>
+
+        <div class="session-settings">
+          <label>Session type
+            <select id="modeFilter">
+              <option value="practice">Practice — instant feedback</option>
+              <option value="test">Timed test — answers hidden till submit</option>
+            </select>
+          </label>
+          <label>Question count
+            <select id="countFilter">
+              <option value="10">10 questions</option>
+              <option value="20" selected>20 questions</option>
+              <option value="40">40 questions</option>
+              <option value="all">All matching questions</option>
+            </select>
+          </label>
+          <label>Test duration
+            <select id="durationFilter">
+              <option value="15">15 minutes</option>
+              <option value="30" selected>30 minutes</option>
+              <option value="45">45 minutes</option>
+              <option value="60">60 minutes</option>
+            </select>
+          </label>
+          <label class="check-setting"><input id="shuffleFilter" type="checkbox" checked> Shuffle questions</label>
+        </div>
+
+        <div class="start-row">
+          <div id="filterCount" class="match-count">Finding questions…</div>
+          <button id="startBtn" class="button button-primary">Start practice <span>→</span></button>
+        </div>
+
+        <div class="shortcut-row">
+          <button id="bookmarksBtn" class="button button-secondary">★ Review bookmarks</button>
+          <button id="mistakesBtn" class="button button-secondary">↻ Review mistakes</button>
+        </div>
+      </section>
+
+      <section class="coverage-panel">
+        <div class="coverage-icon">i</div>
+        <div>
+          <strong>About this offline edition</strong>
+          <p>Class 10 includes original CBSE practice questions. Class 12 includes CBSE and ISC practice questions, plus individual cropped Physics PYQ images. Older PYQs that rely on full-page paper scans are deliberately excluded. The current source repository does not contain Class 10 PYQ crops, so those are not shown here.</p>
+        </div>
+      </section>
+      <footer>VIDHYASHRAM · BOARDPREP LAB <span>Independent offline edition · Your progress stays on this device</span></footer>
+    </section>
+
+    <section id="studyView" class="page hidden">
+      <div class="study-top">
+        <button id="backBtn" class="back-button">← Library</button>
+        <div class="study-title-wrap"><span class="eyebrow" id="sessionModeLabel">PRACTICE SESSION</span><h2 id="sessionTitle">Your questions</h2><p id="sessionInfo"></p></div>
+        <div id="timerBox" class="timer-box hidden"><span>TIME LEFT</span><strong id="timerText">30:00</strong></div>
+      </div>
+      <div class="progress-row"><span id="questionCounter">Question 1 of 10</span><span id="answeredCounter">0 answered</span></div>
+      <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+
+      <article class="question-card">
+        <div class="question-card-head">
+          <div id="questionMeta" class="question-meta"></div>
+          <button id="bookmarkCurrentBtn" class="bookmark-button" aria-label="Bookmark question">☆</button>
+        </div>
+        <div id="questionBody" class="question-body"></div>
+        <div id="answerArea" class="answer-area"></div>
+        <div id="feedbackArea" class="feedback-area hidden"></div>
+        <div class="question-nav">
+          <button id="prevBtn" class="button button-secondary">Previous</button>
+          <div class="nav-right">
+            <button id="checkBtn" class="button button-primary">Check answer</button>
+            <button id="nextBtn" class="button button-primary hidden">Next →</button>
+            <button id="finishTestBtn" class="button button-danger hidden">Submit test</button>
+          </div>
+        </div>
+      </article>
+      <p class="study-note">Tip: Bookmark questions you want to revisit. Your checked answers and progress are saved locally on this device.</p>
+    </section>
+
+    <section id="resultView" class="page hidden">
+      <div class="result-hero">
+        <p class="eyebrow">SESSION COMPLETE</p>
+        <h1 id="resultTitle">Well done.</h1>
+        <p id="resultSubtitle">Your result is ready.</p>
+      </div>
+      <div class="result-stats">
+        <article><span>CORRECT</span><strong id="resultCorrect">0</strong></article>
+        <article><span>INCORRECT</span><strong id="resultWrong">0</strong></article>
+        <article><span>UNANSWERED</span><strong id="resultSkipped">0</strong></article>
+        <article><span>SCORE</span><strong id="resultPercent">0%</strong></article>
+      </div>
+      <section class="panel review-panel">
+        <div class="panel-heading"><div><p class="eyebrow">LEARN FROM THE SESSION</p><h2>Review answers</h2></div></div>
+        <div id="resultReview" class="result-review"></div>
+        <button id="resultHomeBtn" class="button button-primary">Back to library</button>
+      </section>
+    </section>
+  </main>
+
+  <div id="imageModal" class="image-modal hidden" role="dialog" aria-modal="true" aria-label="Enlarged question image">
+    <button id="closeImageModal" class="modal-close" aria-label="Close image">×</button>
+    <img id="modalImage" alt="Question image enlarged">
+  </div>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="data/questions.js"></script>
+  <script src="data/practice-expansion.js"></script>
+  <script>
+    window.BOARDPREP_PRACTICE_BANK = (window.QUESTION_BANK || []).filter(function (q) {
+      return q && !q.isPYQ && !q.imageFirst && !q.sourceImage && !q.sourceImages;
+    });
+  </script>
+  <script src="data/class12-image-bank.js"></script>
+  <script>
+    window.BOARDPREP_IMAGE_PYQS = (window.QUESTION_BANK || []).filter(function (q) {
+      return q && q.imageFirst && q.isPYQ && q.sourceImage && String(q.class) === "12";
+    });
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>
