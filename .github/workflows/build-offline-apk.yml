@@ -29,7 +29,7 @@ jobs:
           gradle-version: '8.9'
       - name: Download uploaded Class 10 question package
         env:
-          CLASS10_PACKAGE_URL: "https://sdmntprindiasouth.oaiusercontent.com/files/00000000-3298-8211-aec6-f873b9f05f8b/raw?se=2026-12-08T06%3A05%3A26Z&sp=r&sv=2026-06-06&sr=b&scid=68d0ddda-848d-5df8-973a-6a67a146b6f9&skoid=45d5558d-260a-4eed-aec4-6bc512bdfda4&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-08T02%3A38%3A28Z&ske=2026-12-09T02%3A38%3A28Z&sks=b&skv=2026-06-06&sig=/hfuiYBBM1nz2NSIA43P/wMvNuQnS0cJAduASXfqVxM%3D"
+          CLASS10_PACKAGE_URL: "https://sdmntprindiasocentral.oaiusercontent.com/files/00000000-2dc0-8211-aa25-ec723e3abd/raw?se=2026-12-08T06%3A08%3A11Z&sp=r&sv=2026-06-06&sr=b&scid=5a2cdb2d-1b1e-5f51-ab68-c7a767e10c33&skoid=45d5558d-260a-4eed-aec4-6bc512bdfda4&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-08T02%3A42%3A55Z&ske=2026-12-09T02%3A42%3A55Z&sks=b&skv=2026-06-06&sig=YP3dg8VzRGvDn47bb/%2B74jdIPBawoPv7nPRVGIbxWck%3D"
         run: |
           echo "::add-mask::$CLASS10_PACKAGE_URL"
           curl --fail --location --retry 3 --silent --show-error "$CLASS10_PACKAGE_URL" -o /tmp/class10-upload.zip
