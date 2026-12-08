@@ -1,0 +1,45 @@
+name: Build standalone Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [offline-apk-release-20261208]
+    paths:
+      - 'offline-app/**'
+      - 'assets/pyq/class12/**'
+      - 'class12-image-bank.js'
+      - 'questions.js'
+      - 'practice-expansion.js'
+      - '.github/workflows/build-offline-apk.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Assemble offline question library
+        run: |
+          mkdir -p offline-app/app/src/main/assets/www/data
+          cp questions.js offline-app/app/src/main/assets/www/data/questions.js
+          cp practice-expansion.js offline-app/app/src/main/assets/www/data/practice-expansion.js
+          cp class12-image-bank.js offline-app/app/src/main/assets/www/data/class12-image-bank.js
+          mkdir -p offline-app/app/src/main/assets/www/assets/pyq
+          cp -R assets/pyq/class12 offline-app/app/src/main/assets/www/assets/pyq/
+          echo "Cropped question image files: $(find offline-app/app/src/main/assets/www/assets/pyq/class12 -type f | wc -l)"
+      - name: Build APK
+        working-directory: offline-app
+        run: gradle --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoardPrep-Offline-Android-APK
+          path: offline-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
