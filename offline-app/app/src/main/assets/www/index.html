@@ -109,7 +109,7 @@
         <div class="coverage-icon">i</div>
         <div>
           <strong>About this offline edition</strong>
-          <p>Class 10 includes original CBSE practice questions. Class 12 includes CBSE and ISC practice questions, plus individual cropped Physics PYQ images. Older PYQs that rely on full-page paper scans are deliberately excluded. The current source repository does not contain Class 10 PYQ crops, so those are not shown here.</p>
+          <p>Class 10 CBSE Science includes 739 original cropped-image PYQs from 2023–2026, alongside practice questions. Class 12 includes CBSE and ISC practice questions plus 630 individual cropped Physics PYQ images. Older PYQs that rely on full-page paper scans are deliberately excluded. Numerical PYQs are presented for self-check and are not auto-scored.</p>
         </div>
       </section>
       <footer>VIDHYASHRAM · BOARDPREP LAB <span>Independent offline edition · Your progress stays on this device</span></footer>
@@ -183,6 +183,7 @@
       return q && q.imageFirst && q.isPYQ && q.sourceImage && String(q.class) === "12";
     });
   </script>
+  <script src="data/class10-pyqs.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
