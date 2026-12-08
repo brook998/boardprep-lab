@@ -18,6 +18,11 @@ import android.text.InputType;
 import org.json.*;
 
 import java.io.InputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.util.*;
 
 /**
@@ -80,7 +85,58 @@ public class MainActivity extends Activity {
                 .setMessage("The offline question library could not be opened. Rebuild the APK with the question data included.\n\n" + e.getMessage())
                 .setPositiveButton("Close", (d,w) -> finish()).show();
         }
+        loadImportedClass10();
     }
+
+    private void loadImportedClass10() {
+        File data = new File(getFilesDir(), "class10/questions.json");
+        if (!data.exists()) return;
+        try (InputStream in = new FileInputStream(data)) {
+            byte[] bytes = new byte[(int)data.length()]; int off=0,n;
+            while(off<bytes.length && (n=in.read(bytes,off,bytes.length-off))>0) off+=n;
+            JSONArray rows = new JSONArray(new String(bytes,"UTF-8"));
+            bank.removeIf(q -> q.optString("id").startsWith("CBSE10-"));
+            for(int i=0;i<rows.length();i++){
+                JSONObject q=rows.optJSONObject(i); if(q==null)continue;
+                String old=q.optString("id"); q.put("id","CBSE10-"+old);
+                String image=q.optString("sourceImage");
+                if(image.startsWith("question_images/")) q.put("sourceImage","local:class10/"+image);
+                else q.put("sourceImage","local:class10/"+image.replaceFirst("^.*/question_images/","question_images/"));
+                q.put("class","10");q.put("board","CBSE");bank.add(q);
+            }
+        } catch(Exception e){ Toast.makeText(this,"Could not load imported Class 10 pack: "+e.getMessage(),Toast.LENGTH_LONG).show(); }
+    }
+
+    private void chooseClass10Pack(){
+        android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);intent.setType("application/zip");
+        try{startActivityForResult(intent,4102);}catch(Exception e){Toast.makeText(this,"File picker unavailable",Toast.LENGTH_SHORT).show();}
+    }
+
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=4102||resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+        File dest=new File(getFilesDir(),"class10");
+        try{
+            if(dest.exists())deleteTree(dest);dest.mkdirs();
+            try(ZipInputStream zin=new ZipInputStream(getContentResolver().openInputStream(data.getData()))){
+                ZipEntry entry;byte[] buffer=new byte[32768];
+                while((entry=zin.getNextEntry())!=null){
+                    if(entry.isDirectory())continue;
+                    String name=entry.getName().replace('\\','/');
+                    String marker="BoardPrep_Class10_CBSE_Science_2023-2026_UPLOAD/";
+                    int markerAt=name.indexOf(marker);if(markerAt<0)continue;
+                    String rel=name.substring(markerAt+marker.length());
+                    if(!(rel.equals("questions.json")||rel.startsWith("question_images/")))continue;
+                    File out=new File(dest,rel);File parent=out.getParentFile();if(parent!=null)parent.mkdirs();
+                    try(FileOutputStream fos=new FileOutputStream(out)){int n;while((n=zin.read(buffer))>0)fos.write(buffer,0,n);}
+                }
+            }
+            File json=new File(dest,"questions.json");if(!json.exists())throw new Exception("This is not the expected Class 10 upload ZIP.");
+            loadImportedClass10();saveState();Toast.makeText(this,"Class 10 pack imported. "+bank.stream().filter(q->q.optString("id").startsWith("CBSE10-")).count()+" questions ready.",Toast.LENGTH_LONG).show();renderHome();
+        }catch(Exception e){Toast.makeText(this,"Import failed: "+e.getMessage(),Toast.LENGTH_LONG).show();}
+    }
+    private void deleteTree(File file){if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);}file.delete();}
 
     private void loadSavedState() {
         android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -189,7 +245,11 @@ public class MainActivity extends Activity {
         Button saved=button("★  Bookmarks",NAVY), mistakes=button("↻  Mistakes",NAVY);
         actions.addView(saved,new LinearLayout.LayoutParams(0,dp(48),1));
         actions.addView(mistakes,new LinearLayout.LayoutParams(0,dp(48),1));
-        page.addView(actions,margin(0,dp(9),0,dp(14)));
+        page.addView(actions,margin(0,dp(9),0,dp(10)));
+        Button importPack=button("IMPORT CLASS 10 CROPPED PYQs  ↓",NAVY);
+        page.addView(importPack,margin(0,0,0,dp(5)));
+        page.addView(text("One-time offline import of your Class 10 Science ZIP. The pack is copied into this app and stays on this phone.",11,MUTED,false),margin(0,0,0,dp(10)));
+        importPack.setOnClickListener(v->chooseClass10Pack());
         saved.setOnClickListener(v->{
             ArrayList<JSONObject> list=new ArrayList<>();
             for(JSONObject q:bank)if(bookmarks.contains(q.optString("id")))list.add(q);
@@ -349,7 +409,7 @@ public class MainActivity extends Activity {
     private void renderQuestionKeepTimer(){long remaining=millisLeft;boolean running=timer!=null;if(running)timer.cancel();renderQuestion();if(running&&timedTest)startTimer(remaining);}
     private void restoreAnswer(){JSONObject q=session.get(index);selectedAnswer=sessionAnswers.getOrDefault(q.optString("id"),"");checked=false;}
     private void captureAnswer(JSONObject q){if(numericInput!=null)sessionAnswers.put(q.optString("id"),numericInput.getText().toString());}
-    private boolean isManual(JSONObject q){return q.optString("gradingStatus").equals("manual-or-numeric-check")||q.optBoolean("manualCheck")||(q.has("autoGradingReady")&&!q.optBoolean("autoGradingReady"));}
+    private boolean isManual(JSONObject q){return q.optString("gradingStatus").equals("manual-or-numeric-check")||q.optBoolean("manualCheck")||(q.has("autoGradingReady")&&!q.optBoolean("autoGradingReady"))||(q.optString("class").equals("10")&&q.optString("type").equals("numeric"));}
 
     private void checkCurrent() {
         JSONObject q=session.get(index);captureAnswer(q);
@@ -408,13 +468,18 @@ public class MainActivity extends Activity {
 
     private void addQuestionImage(String path) {
         try {
+            boolean local=path.startsWith("local:");
             String asset=path.startsWith("www/")?path:"www/"+path;
-            InputStream in=getAssets().open(asset);
+            InputStream in;
+            if(local) in=new FileInputStream(new File(getFilesDir(),path.substring(6)));
+            else in=getAssets().open(asset);
             BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
             BitmapFactory.decodeStream(in,null,bounds);in.close();
             int sample=1;while(bounds.outWidth/sample>1600||bounds.outHeight/sample>2000)sample*=2;
             BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=sample;
-            in=getAssets().open(asset);Bitmap bitmap=BitmapFactory.decodeStream(in,null,opts);in.close();
+            if(local) in=new FileInputStream(new File(getFilesDir(),path.substring(6)));
+            else in=getAssets().open(asset);
+            Bitmap bitmap=BitmapFactory.decodeStream(in,null,opts);in.close();
             if(bitmap!=null){
                 ImageView image=new ImageView(this);image.setImageBitmap(bitmap);image.setAdjustViewBounds(true);image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 image.setBackground(shape(Color.WHITE,12));page.addView(image,margin(0,0,0,dp(5)));
