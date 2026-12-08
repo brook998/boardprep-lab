@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
             byte[] bytes = new byte[(int)data.length()]; int off=0,n;
             while(off<bytes.length && (n=in.read(bytes,off,bytes.length-off))>0) off+=n;
             JSONArray rows = new JSONArray(new String(bytes,"UTF-8"));
-            bank.removeIf(q -> q.optString("id").startsWith("CBSE10-"));
+            for(int k=bank.size()-1;k>=0;k--)if(bank.get(k).optString("id").startsWith("CBSE10-"))bank.remove(k);
             for(int i=0;i<rows.length();i++){
                 JSONObject q=rows.optJSONObject(i); if(q==null)continue;
                 String old=q.optString("id"); q.put("id","CBSE10-"+old);
@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
                 }
             }
             File json=new File(dest,"questions.json");if(!json.exists())throw new Exception("This is not the expected Class 10 upload ZIP.");
-            loadImportedClass10();saveState();Toast.makeText(this,"Class 10 pack imported. "+bank.stream().filter(q->q.optString("id").startsWith("CBSE10-")).count()+" questions ready.",Toast.LENGTH_LONG).show();renderHome();
+            loadImportedClass10();saveState();int imported=0;for(JSONObject q:bank)if(q.optString("id").startsWith("CBSE10-"))imported++;Toast.makeText(this,"Class 10 pack imported. "+imported+" questions ready.",Toast.LENGTH_LONG).show();renderHome();
         }catch(Exception e){Toast.makeText(this,"Import failed: "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
     private void deleteTree(File file){if(file.isDirectory()){File[] children=file.listFiles();if(children!=null)for(File child:children)deleteTree(child);}file.delete();}
