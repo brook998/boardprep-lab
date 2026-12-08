@@ -27,6 +27,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Download uploaded Class 10 question package
+        env:
+          CLASS10_PACKAGE_URL: "https://sdmntprindiasouth.oaiusercontent.com/files/00000000-3298-8211-aec6-f873b9f05f8b/raw?se=2026-12-08T06%3A05%3A26Z&sp=r&sv=2026-06-06&sr=b&scid=68d0ddda-848d-5df8-973a-6a67a146b6f9&skoid=45d5558d-260a-4eed-aec4-6bc512bdfda4&sktid=a48cca56-e6da-484e-a814-9c849652bcb3&skt=2026-12-08T02%3A38%3A28Z&ske=2026-12-09T02%3A38%3A28Z&sks=b&skv=2026-06-06&sig=/hfuiYBBM1nz2NSIA43P/wMvNuQnS0cJAduASXfqVxM%3D"
+        run: |
+          echo "::add-mask::$CLASS10_PACKAGE_URL"
+          curl --fail --location --retry 3 --silent --show-error "$CLASS10_PACKAGE_URL" -o /tmp/class10-upload.zip
+          mkdir -p /tmp/class10-upload
+          unzip -q /tmp/class10-upload.zip -d /tmp/class10-upload
+          python3 - <<'PY'
+          import json, pathlib, shutil
+          root = pathlib.Path('/tmp/class10-upload/BoardPrep_Class10_CBSE_Science_2023-2026_UPLOAD')
+          out = pathlib.Path('offline-app/app/src/main/assets/www/data/class10-pyqs.js')
+          image_dest = pathlib.Path('offline-app/app/src/main/assets/www/assets/pyq/class10/question_images')
+          rows = json.loads((root / 'questions.json').read_text(encoding='utf-8'))
+          for q in rows:
+              q['id'] = 'CBSE10-' + q['id']
+              q['sourceImage'] = 'assets/pyq/class10/' + q['sourceImage']
+              q['sourceImages'] = ['assets/pyq/class10/' + p for p in q.get('sourceImages', [])]
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text('window.BOARDPREP_CLASS10_PYQS = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\\n', encoding='utf-8')
+          image_dest.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copytree(root / 'question_images', image_dest, dirs_exist_ok=True)
+          print(f'Bundled {len(rows)} Class 10 image PYQs; image files: {sum(1 for p in image_dest.rglob("*") if p.is_file())}')
+          PY
       - name: Assemble offline question library
         run: |
           mkdir -p offline-app/app/src/main/assets/www/data
@@ -35,7 +59,8 @@ jobs:
           cp class12-image-bank.js offline-app/app/src/main/assets/www/data/class12-image-bank.js
           mkdir -p offline-app/app/src/main/assets/www/assets/pyq
           cp -R assets/pyq/class12 offline-app/app/src/main/assets/www/assets/pyq/
-          echo "Cropped question image files: $(find offline-app/app/src/main/assets/www/assets/pyq/class12 -type f | wc -l)"
+          echo "Class 12 cropped images: $(find offline-app/app/src/main/assets/www/assets/pyq/class12 -type f | wc -l)"
+          echo "Class 10 cropped images: $(find offline-app/app/src/main/assets/www/assets/pyq/class10 -type f | wc -l)"
       - name: Build APK
         working-directory: offline-app
         run: gradle --no-daemon assembleDebug
