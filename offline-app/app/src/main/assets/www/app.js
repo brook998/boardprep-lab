@@ -2,6 +2,7 @@
 'use strict';
 const practice=(window.BOARDPREP_PRACTICE_BANK||[]).filter(q=>q&&q.id);
 const pyqs=(window.BOARDPREP_IMAGE_PYQS||[]).filter(q=>q&&q.id&&q.sourceImage&&String(q.class)==='12');
+const class10Pyqs=(window.BOARDPREP_CLASS10_PYQS||[]).filter(q=>q&&q.id&&q.sourceImage&&String(q.class)==='10'&&q.board==='CBSE');
 const $=id=>document.getElementById(id);
 const keys={progress:'bp-offline-progress-v1',bookmarks:'bp-offline-bookmarks-v1'};
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -9,7 +10,8 @@ const state={progress:read(keys.progress,{}),bookmarks:read(keys.bookmarks,[]),s
 const save=()=>{localStorage.setItem(keys.progress,JSON.stringify(state.progress));localStorage.setItem(keys.bookmarks,JSON.stringify(state.bookmarks));};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isImage=q=>!!(q.imageFirst&&q.isPYQ&&q.sourceImage);
-const all=()=>[...practice,...pyqs];
+const isManual=q=>q.type==='numeric'||q.gradingStatus==='manual-or-numeric-check'||q.autoGradingReady===false;
+const all=()=>[...practice,...pyqs,...class10Pyqs];
 const unique=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>String(x).localeCompare(String(y)));
 function filtered(){
  const board=$('boardFilter').value,cl=$('classFilter').value,src=$('sourceFilter').value,sub=$('subjectFilter').value,chap=$('chapterFilter').value,yr=$('yearFilter').value,term=$('searchFilter').value.trim().toLowerCase();
@@ -54,12 +56,13 @@ function renderQuestion(){
   const options=q.options||[];area.innerHTML=options.map((o,i)=>'<button class="answer-option '+(answer===String(o)?'selected':'')+'" data-answer="'+esc(o)+'" '+(locked?'disabled':'')+'><span class="option-key">'+String.fromCharCode(65+i)+'</span><span>'+esc(o)+'</span></button>').join('');
   area.querySelectorAll('[data-answer]').forEach(btn=>btn.addEventListener('click',()=>{if(state.mode==='test'||!state.checked[q.id]){state.answers[q.id]=btn.dataset.answer;renderQuestion();}}));
  }else{area.innerHTML='<input id="numericAnswer" class="answer-input" placeholder="Type your answer" value="'+esc(answer)+'" '+(locked?'disabled':'')+'>';const inp=$('numericAnswer');inp.addEventListener('input',()=>state.answers[q.id]=inp.value);}
- const fb=$('feedbackArea');fb.classList.add('hidden');fb.classList.remove('wrong');if(state.checked[q.id]&&state.mode==='practice'){const good=state.checked[q.id].correct;fb.classList.remove('hidden');fb.classList.toggle('wrong',!good);fb.innerHTML='<strong>'+(good?'Correct answer ✓':'Not quite — keep practising')+'</strong>'+esc(q.explanation||'Correct answer: '+String(q.answer??''));}
+ const fb=$('feedbackArea');fb.classList.add('hidden');fb.classList.remove('wrong');if(state.checked[q.id]&&state.mode==='practice'){const result=state.checked[q.id];fb.classList.remove('hidden');if(result.manual){fb.classList.remove('wrong');fb.innerHTML='<strong>Self-check — numerical question</strong><p>Your answer: '+esc(result.given??'—')+'</p><p>'+esc(q.workedSolution||q.correctAnswerText||q.explanation||'Compare your working with your original paper or marking scheme.')+'</p>';}else{const good=result.correct;fb.classList.toggle('wrong',!good);fb.innerHTML='<strong>'+(good?'Correct answer ✓':'Not quite — keep practising')+'</strong>'+esc(q.explanation||'Correct answer: '+String(q.answer??''));}}
  $('prevBtn').disabled=idx===0;$('nextBtn').classList.toggle('hidden',idx===state.session.length-1);$('nextBtn').textContent='Next →';$('nextBtn').disabled=false;
 }
 function normalize(v){return String(v??'').trim().toLowerCase().replace(/\s+/g,' ');}
 function check(){
  const q=current(),given=state.answers[q.id];if(given===undefined||String(given).trim()===''){toast('Choose or enter an answer first.');return;}
+ if(isManual(q)){state.checked[q.id]={manual:true,given};renderQuestion();return;}
  const target=q.answer??q.answerDisplay??q.accepted?.[0]??'';let correct;
  if(typeof target==='number'){const n=Number(given);correct=Number.isFinite(n)&&Math.abs(n-target)<=Number(q.tolerance||0);}
  else if(Array.isArray(q.accepted)){correct=[target,...q.accepted].some(x=>normalize(x)===normalize(given));}
@@ -70,10 +73,10 @@ function check(){
 }
 function finish(){
  if(state.finished)return;state.finished=true;if(state.timer)clearInterval(state.timer);
- const rows=state.session.map(q=>{const given=state.answers[q.id];if(state.checked[q.id])return {...q,given,correct:state.checked[q.id].correct};const target=q.answer??q.answerDisplay??'';let correct=false;if(given!==undefined){if(typeof target==='number')correct=Math.abs(Number(given)-target)<=Number(q.tolerance||0);else if(q.options&&/^[A-D]$/i.test(String(target)))correct=normalize(given)===normalize(q.options['ABCD'.indexOf(String(target).toUpperCase())])||String(given).toUpperCase()===String(target).toUpperCase();else correct=normalize(given)===normalize(target);}const old=state.progress[q.id]||{attempts:0,correct:0};if(given!==undefined&&String(given).trim()){old.attempts++;if(correct)old.correct++;state.progress[q.id]=old;}return {...q,given,correct};});
- save();stats();const correct=rows.filter(x=>x.correct).length,wrong=rows.filter(x=>x.given!==undefined&&!x.correct).length,skip=rows.length-correct-wrong,percent=Math.round(correct/rows.length*100);
- $('resultTitle').textContent=percent>=80?'Excellent work.':percent>=50?'Good progress.':'Keep going — you can improve.';$('resultSubtitle').textContent=rows.length+' questions reviewed. Your progress has been saved on this device.';$('resultCorrect').textContent=correct;$('resultWrong').textContent=wrong;$('resultSkipped').textContent=skip;$('resultPercent').textContent=percent+'%';
- $('resultReview').innerHTML=rows.map((q,i)=>'<article class="review-item"><strong>'+(i+1)+'. '+esc(q.topic||q.prompt||q.id)+'</strong><p class="'+(q.correct?'review-good':'review-bad')+'">'+(q.correct?'Correct':'Incorrect / unanswered')+' · Your answer: '+esc(q.given??'—')+' · Key: '+esc(q.answer??q.answerDisplay??'—')+'</p><p>'+esc(q.explanation||'')+'</p></article>').join('');
+ const rows=state.session.map(q=>{const given=state.answers[q.id];if(isManual(q))return {...q,given,correct:null,manual:true};if(state.checked[q.id])return {...q,given,correct:state.checked[q.id].correct};const target=q.answer??q.answerDisplay??'';let correct=false;if(given!==undefined){if(typeof target==='number')correct=Math.abs(Number(given)-target)<=Number(q.tolerance||0);else if(q.options&&/^[A-D]$/i.test(String(target)))correct=normalize(given)===normalize(q.options['ABCD'.indexOf(String(target).toUpperCase())])||String(given).toUpperCase()===String(target).toUpperCase();else correct=normalize(given)===normalize(target);}const old=state.progress[q.id]||{attempts:0,correct:0};if(given!==undefined&&String(given).trim()){old.attempts++;if(correct)old.correct++;state.progress[q.id]=old;}return {...q,given,correct};});
+ save();stats();const correct=rows.filter(x=>!x.manual&&x.correct===true).length,wrong=rows.filter(x=>!x.manual&&x.given!==undefined&&!x.correct).length,manual=rows.filter(x=>x.manual&&x.given!==undefined&&String(x.given).trim()).length,skip=rows.length-correct-wrong-manual,scored=rows.filter(x=>!x.manual).length,percent=scored?Math.round(correct/scored*100):0;
+ $('resultTitle').textContent=percent>=80?'Excellent work.':percent>=50?'Good progress.':'Keep going — you can improve.';$('resultSubtitle').textContent=rows.length+' questions reviewed. Numerical items are for self-check and are excluded from the accuracy score.';$('resultCorrect').textContent=correct;$('resultWrong').textContent=wrong;$('resultSkipped').textContent=skip+manual;$('resultPercent').textContent=scored?percent+'%':'—';
+ $('resultReview').innerHTML=rows.map((q,i)=>'<article class="review-item"><strong>'+(i+1)+'. '+esc(q.topic||q.prompt||q.id)+'</strong><p class="'+(q.manual?'':q.correct?'review-good':'review-bad')+'">'+(q.manual?'Self-check':q.correct?'Correct':q.given!==undefined?'Incorrect':'Unanswered')+' · Your answer: '+esc(q.given??'—')+' · Key: '+esc((q.correctAnswerText||q.answer||q.answerDisplay||'—'))+'</p><p>'+esc(q.workedSolution||q.explanation||'')+'</p></article>').join('');
  show('resultView');
 }
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),2200);}
