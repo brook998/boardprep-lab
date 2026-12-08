@@ -46,7 +46,7 @@ jobs:
               q['sourceImage'] = 'assets/pyq/class10/' + q['sourceImage']
               q['sourceImages'] = ['assets/pyq/class10/' + p for p in q.get('sourceImages', [])]
           out.parent.mkdir(parents=True, exist_ok=True)
-          out.write_text('window.BOARDPREP_CLASS10_PYQS = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\\n', encoding='utf-8')
+          out.write_text('window.BOARDPREP_CLASS10_PYQS = ' + json.dumps(rows, ensure_ascii=False, separators=(',', ':')) + ';\n', encoding='utf-8')
           image_dest.parent.mkdir(parents=True, exist_ok=True)
           shutil.copytree(root / 'question_images', image_dest, dirs_exist_ok=True)
           print(f'Bundled {len(rows)} Class 10 image PYQs; image files: {sum(1 for p in image_dest.rglob("*") if p.is_file())}')
