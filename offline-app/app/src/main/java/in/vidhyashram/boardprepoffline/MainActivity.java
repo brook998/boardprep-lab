@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     private final HashMap<String, String> sessionAnswers = new HashMap<>();
     private final HashMap<String, Boolean> sessionCorrect = new HashMap<>();
     private final HashSet<String> sessionManual = new HashSet<>();
+    private final HashSet<String> sessionScored = new HashSet<>();
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -165,17 +166,19 @@ public class MainActivity extends Activity {
         page.addView(start,margin(0,dp(12),0,dp(8)));
         TextView matches=text("",12,MUTED,false);
         page.addView(matches);
-        Runnable refresh=()->{
-            refreshDependentFilters();
-            matches.setText(filteredQuestions().size()+" matching questions available");
-        };
-        AdapterView.OnItemSelectedListener change=new AdapterView.OnItemSelectedListener(){
-            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){refresh.run();}
+        Runnable updateMatches=()->matches.setText(filteredQuestions().size()+" matching questions available");
+        Runnable rebuildFilters=()->{refreshDependentFilters();updateMatches.run();};
+        AdapterView.OnItemSelectedListener rebuild=new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){rebuildFilters.run();}
             public void onNothingSelected(AdapterView<?> p){}
         };
-        boardSpinner.setOnItemSelectedListener(change);classSpinner.setOnItemSelectedListener(change);
-        sourceSpinner.setOnItemSelectedListener(change);subjectSpinner.setOnItemSelectedListener(change);
-        chapterSpinner.setOnItemSelectedListener(change);yearSpinner.setOnItemSelectedListener(change);
+        AdapterView.OnItemSelectedListener update=new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){updateMatches.run();}
+            public void onNothingSelected(AdapterView<?> p){}
+        };
+        boardSpinner.setOnItemSelectedListener(rebuild);classSpinner.setOnItemSelectedListener(rebuild);
+        sourceSpinner.setOnItemSelectedListener(update);subjectSpinner.setOnItemSelectedListener(update);
+        chapterSpinner.setOnItemSelectedListener(update);yearSpinner.setOnItemSelectedListener(update);
         searchInput.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int st,int c,int a){}
             public void onTextChanged(CharSequence s,int st,int before,int count){matches.setText(filteredQuestions().size()+" matching questions available");}
@@ -202,7 +205,7 @@ public class MainActivity extends Activity {
         info.setBackground(shape(Color.WHITE,14));
         page.addView(info,margin(0,0,0,dp(18)));
         page.addView(text("No account · No web access · No ads · Progress stored locally",11,MUTED,false));
-        refresh.run();
+        rebuildFilters.run();
     }
 
     private void refreshDependentFilters() {
@@ -255,7 +258,7 @@ public class MainActivity extends Activity {
             int max=Integer.parseInt(count);if(session.size()>max)session.subList(max,session.size()).clear();
         }
         if(!title.equals("Bookmarks")&&!title.equals("Mistake review"))Collections.shuffle(session);
-        sessionTitle=title;index=0;sessionAnswers.clear();sessionCorrect.clear();sessionManual.clear();
+        sessionTitle=title;index=0;sessionAnswers.clear();sessionCorrect.clear();sessionManual.clear();sessionScored.clear();
         timedTest=selected(modeSpinner,"Practice").startsWith("Timed");
         finished=false;checked=false;selectedAnswer="";
         renderQuestion();
@@ -275,6 +278,7 @@ public class MainActivity extends Activity {
     private void renderQuestion() {
         stopTimerForRerender();
         JSONObject q=session.get(index);
+        numericInput=null;
         basePage("Study","Question "+(index+1));
         LinearLayout top=horizontal();
         Button back=button("← Library",NAVY);top.addView(back,new LinearLayout.LayoutParams(dp(105),dp(44)));
@@ -306,7 +310,7 @@ public class MainActivity extends Activity {
                 b.setGravity(Gravity.CENTER_VERTICAL|Gravity.LEFT);
                 b.setCompoundDrawablePadding(dp(7));
                 answers.addView(b,margin(0,0,0,dp(8)));
-                b.setOnClickListener(v->{selectedAnswer=option;sessionAnswers.put(q.optString("id"),option);renderQuestionKeepTimer();});
+                b.setOnClickListener(v->{selectedAnswer=option;sessionAnswers.put(q.optString("id"),option);checked=false;renderQuestionKeepTimer();});
             }
         } else {
             numericInput=new EditText(this);numericInput.setSingleLine(true);
@@ -345,7 +349,7 @@ public class MainActivity extends Activity {
     private void renderQuestionKeepTimer(){long remaining=millisLeft;boolean running=timer!=null;if(running)timer.cancel();renderQuestion();if(running&&timedTest)startTimer(remaining);}
     private void restoreAnswer(){JSONObject q=session.get(index);selectedAnswer=sessionAnswers.getOrDefault(q.optString("id"),"");checked=false;}
     private void captureAnswer(JSONObject q){if(numericInput!=null)sessionAnswers.put(q.optString("id"),numericInput.getText().toString());}
-    private boolean isManual(JSONObject q){return q.optString("gradingStatus").equals("manual-or-numeric-check")||q.optBoolean("manualCheck")||q.optBoolean("autoGradingReady") == false;}
+    private boolean isManual(JSONObject q){return q.optString("gradingStatus").equals("manual-or-numeric-check")||q.optBoolean("manualCheck")||(q.has("autoGradingReady")&&!q.optBoolean("autoGradingReady"));}
 
     private void checkCurrent() {
         JSONObject q=session.get(index);captureAnswer(q);
@@ -355,9 +359,7 @@ public class MainActivity extends Activity {
         if(isManual(q)){sessionManual.add(q.optString("id"));showFeedback(q);return;}
         boolean correct=grade(q,given);
         sessionCorrect.put(q.optString("id"),correct);
-        JSONObject p=progress.optJSONObject(q.optString("id"));if(p==null)p=new JSONObject();
-        p.put("attempts",p.optInt("attempts")+1);if(correct)p.put("correct",p.optInt("correct")+1);
-        progress.put(q.optString("id"),p);saveState();showFeedback(q);
+        markAttempt(q.optString("id"),correct);sessionScored.add(q.optString("id"));saveState();showFeedback(q);
     }
 
     private boolean grade(JSONObject q,String given) {
@@ -388,13 +390,13 @@ public class MainActivity extends Activity {
     }
 
     private void finishSession() {
-        if(finished)return;finished=true;stopTimer();
+        if(finished)return;captureAnswer(session.get(index));finished=true;stopTimer();
         int correct=0,wrong=0,manual=0,skipped=0,scored=0;
         StringBuilder review=new StringBuilder();
         for(JSONObject q:session){
             String id=q.optString("id"),given=sessionAnswers.getOrDefault(id,"").trim();
             if(isManual(q)){if(!given.isEmpty())manual++;else skipped++;}
-            else {scored++;if(sessionCorrect.containsKey(id)){if(sessionCorrect.get(id))correct++;else wrong++;}else if(!given.isEmpty()){if(grade(q,given)){correct++;JSONObject p=progress.optJSONObject(id);if(p==null)p=new JSONObject();p.put("attempts",p.optInt("attempts")+1);p.put("correct",p.optInt("correct")+1);progress.put(id,p);}else wrong++;}else skipped++;}
+            else {scored++;if(sessionCorrect.containsKey(id)){if(sessionCorrect.get(id))correct++;else wrong++;}else if(!given.isEmpty()){boolean result=grade(q,given);if(result)correct++;else wrong++;if(!sessionScored.contains(id))markAttempt(id,result);}else skipped++;}
             if(review.length()<6000)review.append((review.length()==0?"":"\n\n")).append(q.optString("topic",q.optString("id"))).append("\nYour answer: ").append(given.isEmpty()?"—":given).append("\n").append(isManual(q)?"Self-check":(sessionCorrect.getOrDefault(id,false)?"Correct":"Review answer")).append("\n").append(q.optString("explanation",q.optString("workedSolution","")));
         }
         saveState();
@@ -427,6 +429,7 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setView(image).setPositiveButton("Close",null).show();
     }
 
+    private void markAttempt(String id,boolean correct){JSONObject p=progress.optJSONObject(id);if(p==null)p=new JSONObject();try{p.put("attempts",p.optInt("attempts")+1);if(correct)p.put("correct",p.optInt("correct")+1);progress.put(id,p);}catch(JSONException ignored){}}
     private int attemptedCount(){int n=0;for(Iterator<String> it=progress.keys();it.hasNext();)if(progress.optJSONObject(it.next())!=null)n++;return n;}
     private String normalize(String s){return s==null?"":s.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");}
     private String selected(Spinner s,String fallback){return s==null||s.getSelectedItem()==null?fallback:s.getSelectedItem().toString();}
